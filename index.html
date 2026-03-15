@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLC-Galaxy — Actionable Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=IBM+Plex+Mono:wght@300;400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#000008;--panel:rgba(4,9,24,0.92);--border:rgba(50,90,180,0.2);--bhi:rgba(60,140,255,0.45);
+  --text:#dde8ff;--t2:#7899cc;--t3:#3a5580;
+  --accent:#3b82f6;--sun:#f59e0b;--aoi:#a78bfa;
+  --added:#22c55e;--removed:#ef4444;--unchanged:#64748b;
+  --fh:'Orbitron',monospace;--fm:'IBM Plex Mono',monospace;
+}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:var(--fm);overflow:hidden}
+#gsvg{position:fixed;inset:0;z-index:0;width:100%;height:100%}
+
+/* ── TOPBAR ── */
+#topbar{position:fixed;top:0;left:0;right:0;z-index:80;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:linear-gradient(180deg,rgba(0,0,14,.97) 0%,transparent 100%);pointer-events:none}
+#topbar>*{pointer-events:all}
+.logo{display:flex;align-items:center;gap:9px}
+.lorb{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#93c5fd,#2563eb 60%,#1e3a8a);box-shadow:0 0 14px #3b82f688,0 0 28px #3b82f633;animation:orbp 3s ease-in-out infinite;flex-shrink:0}
+@keyframes orbp{0%,100%{box-shadow:0 0 12px #3b82f666,0 0 24px #3b82f633}50%{box-shadow:0 0 22px #60a5fa88,0 0 44px #3b82f655}}
+.logo h1{font-family:var(--fh);font-size:14px;font-weight:700;letter-spacing:.2em;background:linear-gradient(90deg,#93c5fd,#67e8f9,#a5b4fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.logo .sub{font-size:8px;color:var(--t3);letter-spacing:.08em}
+.tbr{display:flex;gap:6px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:5px;font-family:var(--fm);font-size:10.5px;font-weight:500;letter-spacing:.03em;cursor:pointer;border:none;outline:none;transition:all .15s;white-space:nowrap}
+.btn-ghost{background:rgba(8,18,48,.82);color:var(--t2);border:1px solid var(--border);backdrop-filter:blur(8px)}
+.btn-ghost:hover{border-color:var(--bhi);color:var(--text);background:rgba(20,42,100,.6)}
+.btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;box-shadow:0 0 10px #2563eb44}
+.btn-primary:hover{box-shadow:0 0 18px #3b82f666;transform:translateY(-1px)}
+.btn-diff{background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff}
+.btn-diff:hover{box-shadow:0 0 18px #8b5cf666}
+.btn-report{background:linear-gradient(135deg,#0f766e,#0d6460);color:#fff}
+.btn-report:hover{box-shadow:0 0 18px #14b8a666}
+
+/* ── SEARCH ── */
+#sw{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;background:rgba(3,8,24,.94);border:1px solid var(--bhi);border-radius:22px;padding:5px 13px;width:clamp(200px,26vw,380px);box-shadow:0 0 20px rgba(59,130,246,.18),0 4px 20px rgba(0,0,0,.7);backdrop-filter:blur(18px)}
+#sw .si{color:var(--t3);font-size:13px;margin-right:8px;flex-shrink:0}
+#si{background:transparent;border:none;outline:none;color:var(--text);font-family:var(--fm);font-size:11px;width:100%}
+#si::placeholder{color:var(--t3)}
+#scnt{font-size:9px;color:var(--t3);flex-shrink:0;margin-left:6px}
+
+/* ── SIDEBAR ── */
+#sb{position:fixed;left:0;top:46px;bottom:28px;width:234px;z-index:60;background:var(--panel);border-right:1px solid var(--border);backdrop-filter:blur(22px);display:flex;flex-direction:column;transform:translateX(0);transition:transform .28s cubic-bezier(.4,0,.2,1);overflow-y:auto;overflow-x:hidden}
+#sb::-webkit-scrollbar{width:3px}
+#sb::-webkit-scrollbar-thumb{background:rgba(59,130,246,.3);border-radius:2px}
+#sb.hide{transform:translateX(-234px)}
+#sbt{position:fixed;left:234px;top:50%;transform:translateY(-50%);z-index:65;width:15px;height:42px;border-radius:0 5px 5px 0;background:rgba(10,22,60,.92);border:1px solid var(--bhi);border-left:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:9px;transition:left .28s cubic-bezier(.4,0,.2,1),color .15s}
+#sbt:hover{color:var(--text)}
+#sb.hide~#sbt{left:0}
+.ss{padding:7px 11px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sst{font-family:var(--fh);font-size:7.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:5px}
+#upz{border:1.5px dashed var(--border);border-radius:7px;padding:9px 8px;text-align:center;cursor:pointer;transition:all .18s;background:rgba(8,18,50,.4)}
+#upz:hover,#upz.dov{border-color:var(--accent);background:rgba(37,99,235,.1)}
+#upz p{font-size:10px;color:var(--t2);line-height:1.4}
+#upz em{font-size:8.5px;color:var(--t3);font-style:normal}
+#dfz{border:1.5px dashed rgba(139,92,246,.3);border-radius:7px;padding:6px 8px;text-align:center;cursor:pointer;transition:all .18s;background:rgba(109,40,217,.05);margin-top:4px}
+#dfz:hover{border-color:#8b5cf6;background:rgba(109,40,217,.1)}
+#dfz p{font-size:9px;color:#a78bfa;line-height:1.3}
+#fi,#fi2{display:none}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.sc{background:rgba(8,18,50,.5);border:1px solid var(--border);border-radius:5px;padding:6px}
+.sc .v{font-family:var(--fh);font-size:15px;font-weight:700;color:#60a5fa}
+.sc.sun .v{color:var(--sun)}
+.sc.aoi .v{color:var(--aoi)}
+.sc .l{font-size:7.5px;color:var(--t3);text-transform:uppercase;letter-spacing:.1em;margin-top:1px}
+.lr{display:flex;align-items:center;gap:7px;padding:1.5px 0;font-size:9.5px;color:var(--t2)}
+.ld{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.tr{display:flex;align-items:center;justify-content:space-between;padding:1.5px 0}
+.tr label{font-size:9.5px;color:var(--t2)}
+.tog{width:28px;height:15px;border-radius:8px;background:rgba(15,30,80,.8);border:1px solid var(--border);cursor:pointer;position:relative;transition:background .18s;flex-shrink:0}
+.tog.on{background:var(--accent);border-color:var(--accent)}
+.tog::after{content:'';position:absolute;width:9px;height:9px;border-radius:50%;top:2px;left:2px;background:#fff;transition:left .18s}
+.tog.on::after{left:15px}
+#nlw{flex-shrink:0}
+.ni{display:flex;align-items:center;gap:6px;padding:3.5px 11px;cursor:pointer;font-size:10px;transition:background .1s}
+.ni:hover{background:rgba(59,130,246,.1)}
+.ni.active{background:rgba(59,130,246,.15);border-left:2px solid var(--accent)}
+.ni .nd{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.ni .nn{flex:1;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ni .ns{font-size:9px;color:var(--t3);flex-shrink:0}
+.ni.sun .ns{color:var(--sun)}
+
+/* ── HEALTH PANEL ── */
+#hp{position:fixed;left:244px;bottom:36px;z-index:70;width:290px;background:var(--panel);border:1px solid var(--bhi);border-radius:10px;backdrop-filter:blur(22px);padding:13px;box-shadow:0 0 30px rgba(0,0,0,.8);transform:translateY(20px);opacity:0;pointer-events:none;transition:all .28s cubic-bezier(.4,0,.2,1);max-height:400px;overflow-y:auto}
+#hp.open{transform:translateY(0);opacity:1;pointer-events:all}
+#hp::-webkit-scrollbar{width:2px}
+#hp::-webkit-scrollbar-thumb{background:var(--border)}
+.hp-t{font-family:var(--fh);font-size:8px;letter-spacing:.22em;color:var(--accent);margin-bottom:8px}
+.hp-bar-bg{height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;margin:6px 0}
+.hp-bar{height:100%;border-radius:3px}
+.ii{display:flex;align-items:flex-start;gap:7px;padding:5px 0;border-bottom:1px solid var(--border);font-size:10px;line-height:1.45}
+.ii:last-child{border-bottom:none}
+.ib{font-size:8.5px;padding:1.5px 5px;border-radius:2px;flex-shrink:0;margin-top:1px;font-family:var(--fh)}
+
+/* ── INSPECTOR ── */
+#insp{position:fixed;right:10px;top:56px;width:224px;z-index:60;background:var(--panel);border:1px solid var(--bhi);border-radius:10px;backdrop-filter:blur(22px);padding:13px;box-shadow:0 0 28px rgba(0,0,0,.8);transform:translateX(250px);transition:transform .28s cubic-bezier(.4,0,.2,1);max-height:calc(100vh - 110px);overflow-y:auto}
+#insp.open{transform:translateX(0)}
+#insp::-webkit-scrollbar{width:2px}
+#insp::-webkit-scrollbar-thumb{background:var(--border)}
+#icls{position:absolute;top:9px;right:9px;width:17px;height:17px;border-radius:50%;border:none;background:rgba(255,255,255,.07);cursor:pointer;color:var(--t2);font-size:10px;display:flex;align-items:center;justify-content:center;font-family:monospace;transition:background .15s}
+#icls:hover{background:rgba(255,255,255,.14);color:var(--text)}
+.it{font-family:var(--fh);font-size:7.5px;letter-spacing:.22em;color:var(--accent);margin-bottom:9px}
+.iname{font-size:12.5px;font-weight:500;margin-bottom:8px;word-break:break-all;line-height:1.4}
+.irow{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:10px}
+.il{color:var(--t3)}.iv{color:var(--t2);text-align:right}
+.ibadge{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:3px;font-size:9px;margin:2px 2px 2px 0}
+.ibadge.routine{background:rgba(34,211,238,.1);color:#22d3ee;border:1px solid rgba(34,211,238,.25)}
+.ibadge.tag{background:rgba(129,140,248,.1);color:#818cf8;border:1px solid rgba(129,140,248,.25)}
+.ibadge.aoi{background:rgba(167,139,250,.1);color:#a78bfa;border:1px solid rgba(167,139,250,.25)}
+.ibadge.crit{background:rgba(245,158,11,.1);color:var(--sun);border:1px solid rgba(245,158,11,.3)}
+.ibadge.added{background:rgba(34,197,94,.1);color:#22c55e;border:1px solid rgba(34,197,94,.3)}
+.ibadge.removed{background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.3)}
+.ibadge.safe{background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+.iscore{font-family:var(--fh);font-size:24px;font-weight:700;margin:5px 0}
+.idiv{border:none;border-top:1px solid var(--border);margin:7px 0}
+.isub{font-size:8.5px;letter-spacing:.15em;color:var(--t3);text-transform:uppercase;margin-bottom:4px}
+.nc{display:flex;align-items:center;gap:5px;font-size:9.5px;padding:2.5px 7px;margin-bottom:2px;border-radius:3px;background:rgba(12,24,62,.8);color:var(--t2);cursor:pointer;transition:background .1s}
+.nc:hover{background:rgba(59,130,246,.18);color:var(--text)}
+.nc-et{font-size:8px;padding:1px 4px;border-radius:2px;flex-shrink:0}
+.nc-et.read{background:rgba(59,130,246,.15);color:#60a5fa}
+.nc-et.write{background:rgba(239,68,68,.15);color:#f87171}
+.nc-et.call{background:rgba(167,139,250,.15);color:#a78bfa}
+
+/* ── MODE BANNER ── */
+#mb{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:75;background:rgba(109,40,217,.2);border:1px solid rgba(139,92,246,.5);border-radius:20px;padding:4px 14px;font-size:10px;color:#c4b5fd;display:none;align-items:center;gap:8px;backdrop-filter:blur(12px)}
+#mb.show{display:flex}
+#ds{display:none;position:fixed;top:56px;right:10px;z-index:70;gap:6px}
+#ds.show{display:flex}
+.dsp{padding:5px 10px;border-radius:5px;font-size:10px;font-family:var(--fh);border:1px solid;backdrop-filter:blur(8px);letter-spacing:.05em}
+.dsp.add{background:rgba(34,197,94,.12);color:#22c55e;border-color:rgba(34,197,94,.3)}
+.dsp.rem{background:rgba(239,68,68,.12);color:#ef4444;border-color:rgba(239,68,68,.3)}
+.dsp.unc{background:rgba(100,116,139,.1);color:#94a3b8;border-color:rgba(100,116,139,.25)}
+
+/* ── TOOLTIP ── */
+#tip{position:fixed;z-index:200;pointer-events:none;background:rgba(3,8,26,.96);border:1px solid var(--bhi);border-radius:7px;padding:8px 11px;font-size:10.5px;max-width:200px;opacity:0;transition:opacity .1s;backdrop-filter:blur(12px);box-shadow:0 0 18px rgba(0,0,0,.9)}
+#tip.show{opacity:1}
+.tn{font-family:var(--fh);font-size:10px;color:var(--text);margin-bottom:4px}
+.tr2{display:flex;justify-content:space-between;gap:10px}
+.tl{color:var(--t3)}.tv{color:var(--t2)}
+.tc{color:var(--sun);font-size:9.5px;margin-top:3px;font-family:var(--fh)}
+
+/* ── ZOOM / CLUSTER LEGEND / STATUS / MISC ── */
+#zb{position:fixed;bottom:38px;left:244px;z-index:50;display:flex;flex-direction:column;gap:4px;transition:left .28s cubic-bezier(.4,0,.2,1)}
+#zb.sl{left:8px}
+.zbt{width:26px;height:26px;border-radius:5px;background:rgba(8,18,50,.88);border:1px solid var(--border);color:var(--t2);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .13s;backdrop-filter:blur(8px)}
+.zbt:hover{border-color:var(--bhi);color:var(--text)}
+#cl{position:fixed;bottom:32px;right:13px;z-index:50;display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:4px 10px;backdrop-filter:blur(12px);font-size:9px;color:var(--t3);opacity:0;transition:opacity .4s}
+#cl.show{opacity:1}
+.ci{display:flex;align-items:center;gap:3px}
+.cd{width:7px;height:7px;border-radius:50%}
+#pb{position:fixed;bottom:32px;left:244px;z-index:50;font-size:8.5px;color:var(--t3);background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:3px 8px;display:flex;align-items:center;gap:4px;opacity:0;transition:opacity .4s;pointer-events:none}
+#pb.show{opacity:1}
+#pb.ready{color:#22c55e;border-color:rgba(34,197,94,.3)}
+#sbar{position:fixed;bottom:0;left:0;right:0;z-index:80;height:27px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:linear-gradient(0deg,rgba(0,0,14,.98) 0%,transparent 100%);font-size:9.5px;color:var(--t3);pointer-events:none}
+.sdot{width:5px;height:5px;border-radius:50%;background:#22c55e;animation:blink 2.5s ease-in-out infinite;margin-right:5px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+#empty{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none}
+#empty .eg{font-size:66px;opacity:.06}
+#empty h2{font-family:var(--fh);font-size:20px;color:var(--t2);letter-spacing:.12em;opacity:.18}
+#empty p{font-size:11px;color:var(--t3);opacity:.25}
+#ld{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,10,.88);gap:12px;opacity:0;pointer-events:none;transition:opacity .22s;backdrop-filter:blur(4px)}
+#ld.show{opacity:1;pointer-events:all}
+.lr2{width:42px;height:42px;border-radius:50%;border:2px solid rgba(59,130,246,.2);border-top-color:var(--accent);animation:spin .72s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#ld p{font-family:var(--fh);font-size:10.5px;letter-spacing:.2em;color:var(--t2)}
+</style>
+</head>
+<body>
+<svg id="gsvg"></svg>
+
+<header id="topbar">
+  <div class="logo">
+    <div class="lorb"></div>
+    <div><h1>PLC-GALAXY</h1><div class="sub">ACTIONABLE INTELLIGENCE</div></div>
+  </div>
+  <div class="tbr">
+    <button class="btn btn-ghost"   id="btn-demo">⚡ Demo</button>
+    <button class="btn btn-ghost"   id="btn-health" style="display:none">🩺 Health</button>
+    <button class="btn btn-report"  id="btn-report" style="display:none">📄 Report</button>
+    <button class="btn btn-ghost"   id="btn-reset"  style="display:none">↺ Reset</button>
+    <button class="btn btn-ghost"   id="btn-png"    style="display:none">↓ PNG</button>
+    <button class="btn btn-diff"    id="btn-diff">⟷ Diff</button>
+    <button class="btn btn-primary" id="btn-up">↑ Upload .L5X</button>
+  </div>
+</header>
+
+<div id="sw"><span class="si">⌕</span><input type="text" id="si" placeholder="Search nodes…" autocomplete="off"><span id="scnt"></span></div>
+<div id="mb"><span>🔀 DIFF MODE</span><span id="mbf" style="color:rgba(196,181,253,.6)"></span></div>
+<div id="ds"><div class="dsp add" id="ds-a">+0 Added</div><div class="dsp rem" id="ds-r">-0 Removed</div><div class="dsp unc" id="ds-u">0 Unchanged</div></div>
+
+<aside id="sb">
+  <div class="ss">
+    <div class="sst">Upload</div>
+    <div id="upz"><p>🛸 Drop <strong>.L5X</strong> here or click</p><em>RSLogix / Studio 5000</em></div>
+    <div id="dfz"><p>⟷ Two files = Diff Mode</p></div>
+    <input type="file" id="fi"  accept=".l5x,.xml">
+    <input type="file" id="fi2" accept=".l5x,.xml" multiple>
+  </div>
+  <div class="ss" id="swp" style="display:none">
+    <div class="sst">Stats</div>
+    <div class="sg">
+      <div class="sc"><div class="v" id="s-n">—</div><div class="l">Nodes</div></div>
+      <div class="sc"><div class="v" id="s-l">—</div><div class="l">Links</div></div>
+      <div class="sc sun"><div class="v" id="s-c">—</div><div class="l">Critical ☀</div></div>
+      <div class="sc"><div class="v" id="s-r">—</div><div class="l">Routines</div></div>
+      <div class="sc aoi" style="grid-column:1/-1"><div class="v" id="s-a">—</div><div class="l">AOIs Defined</div></div>
+    </div>
+    <div style="margin-top:4px;font-size:8px;color:var(--t3)" id="s-f"></div>
+  </div>
+  <div class="ss">
+    <div class="sst">Legend</div>
+    <div class="lr"><div class="ld" style="background:#f59e0b;box-shadow:0 0 5px #f59e0b99"></div>Critical / Sun ☀</div>
+    <div class="lr"><div class="ld" style="background:#22d3ee;box-shadow:0 0 4px #22d3ee77"></div>Routine</div>
+    <div class="lr"><div class="ld" style="background:#a78bfa;box-shadow:0 0 4px #a78bfa77"></div>AOI</div>
+    <div class="lr"><div class="ld" style="background:#818cf8"></div>Tag (BOOL)</div>
+    <div class="lr"><div class="ld" style="background:#4ade80"></div>Tag (REAL)</div>
+    <div class="lr"><div class="ld" style="background:#f87171"></div>Tag (INT/DINT)</div>
+    <div class="lr"><div class="ld" style="background:#38bdf8"></div>Tag (TIMER)</div>
+    <div style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border)">
+      <div class="lr"><div style="width:20px;height:0;border-top:1.5px dashed rgba(59,130,246,.8);flex-shrink:0"></div>Read</div>
+      <div class="lr"><div style="width:20px;height:2px;background:rgba(239,68,68,.8);border-radius:1px;flex-shrink:0"></div>Write</div>
+      <div class="lr"><div style="width:20px;height:0;border-top:1.5px dotted rgba(167,139,250,.8);flex-shrink:0"></div>AOI Call</div>
+    </div>
+    <div id="diff-legend" style="display:none;margin-top:4px;padding-top:4px;border-top:1px solid var(--border)">
+      <div class="lr"><div class="ld" style="background:#22c55e"></div>Added (V2)</div>
+      <div class="lr"><div class="ld" style="background:#ef4444"></div>Removed (V1 only)</div>
+      <div class="lr"><div class="ld" style="background:#64748b"></div>Unchanged</div>
+    </div>
+  </div>
+  <div class="ss">
+    <div class="sst">Display</div>
+    <div class="tr"><label>Labels</label>       <div class="tog on" id="t-lbl"></div></div>
+    <div class="tr"><label>Routines</label>     <div class="tog on" id="t-rout"></div></div>
+    <div class="tr"><label>Tags</label>         <div class="tog on" id="t-tags"></div></div>
+    <div class="tr"><label>AOIs</label>         <div class="tog on" id="t-aois"></div></div>
+    <div class="tr"><label>Critical Only</label><div class="tog"    id="t-crit"></div></div>
+    <div class="tr"><label>Read Edges</label>   <div class="tog on" id="t-read"></div></div>
+    <div class="tr"><label>Write Edges</label>  <div class="tog on" id="t-wrt"></div></div>
+  </div>
+  <div class="ss" style="border-bottom:none;padding-bottom:6px">
+    <div class="sst">All Nodes</div>
+    <div id="nlw"><div id="nl"></div></div>
+  </div>
+</aside>
+<div id="sbt" onclick="G.toggleSB()">‹</div>
+
+<div id="hp"><div class="hp-t">🩺 CODE HEALTH REPORT</div><div id="hp-b"></div></div>
+
+<div id="insp">
+  <button id="icls" onclick="G.closeInsp()">✕</button>
+  <div class="it">NODE INSPECTOR</div>
+  <div id="ib"></div>
+</div>
+
+<div id="zb">
+  <button class="zbt" id="z+">+</button>
+  <button class="zbt" id="z0">⊡</button>
+  <button class="zbt" id="z-">−</button>
+</div>
+
+<div id="cl">
+  <div class="ci"><div class="cd" style="background:#f59e0b"></div>Critical</div>
+  <div class="ci"><div class="cd" style="background:#22d3ee"></div>Routine</div>
+  <div class="ci"><div class="cd" style="background:#a78bfa"></div>AOI</div>
+  <div class="ci"><div class="cd" style="background:#818cf8"></div>Bool</div>
+  <div class="ci"><div class="cd" style="background:#4ade80"></div>Real</div>
+  <div class="ci"><div class="cd" style="background:#f87171"></div>Int</div>
+</div>
+
+<div id="pb">◉ Zero-footprint mode loading…</div>
+
+<div id="empty">
+  <div class="eg">🌌</div>
+  <h2>AWAITING DATA</h2>
+  <p>Upload .L5X · click Demo · or use Diff to compare two versions</p>
+</div>
+
+<div id="tip"></div>
+<div id="ld"><div class="lr2"></div><p id="ldm">PARSING L5X…</p></div>
+
+<div id="sbar">
+  <div style="display:flex;align-items:center"><div class="sdot"></div><span id="stxt">Ready — Upload .L5X or load demo</span></div>
+  <span>PLC-Galaxy v4.0 · RSLogix 5000 / Studio 5000</span>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  COLOUR + SIZE HELPERS
+// ═══════════════════════════════════════════════════
+function ncolor(d) {
+  if (d.diffStatus==='added')     return '#22c55e';
+  if (d.diffStatus==='removed')   return '#ef4444';
+  if (d.diffStatus==='unchanged') return '#64748b';
+  if (d.type==='AOI')     return '#a78bfa';
+  if (d.isCritical)       return '#f59e0b';
+  if (d.type==='Routine') return '#22d3ee';
+  const dt=(d.dataType||'').toUpperCase();
+  if (dt==='REAL'||dt==='LREAL')           return '#4ade80';
+  if (dt==='DINT'||dt==='INT'||dt==='SINT'||dt==='LINT') return '#f87171';
+  if (dt==='TIMER'||dt==='COUNTER')        return '#38bdf8';
+  if (dt==='STRING')                       return '#f472b6';
+  return '#818cf8';
+}
+function nrad(d) {
+  if (d.type==='AOI') return 14+Math.sqrt(Math.max(d.calledByCount||1,1))*3;
+  const b=d.type==='Routine'?16:11;
+  if (d.isCritical) return b+Math.sqrt(d.impactScore)*5.5;
+  return b+Math.sqrt(Math.max(d.impactScore,1))*1.6;
+}
+function nglow(d) {
+  if (d.diffStatus==='added'||d.diffStatus==='removed') return 'url(#gf-green)';
+  if (d.type==='AOI')     return 'url(#gf-violet)';
+  if (d.isCritical)       return 'url(#gf-sun)';
+  if (d.type==='Routine') return 'url(#gf-cyan)';
+  const dt=(d.dataType||'').toUpperCase();
+  if (dt==='REAL'||dt==='LREAL')     return 'url(#gf-green)';
+  if (dt==='DINT'||dt==='INT'||dt==='SINT') return 'url(#gf-red)';
+  if (dt==='TIMER'||dt==='COUNTER')  return 'url(#gf-sky)';
+  return 'url(#gf-indigo)';
+}
+function lalpha(d,show) {
+  if (!show) return 0;
+  if (d.isCritical||d.type==='AOI'||d.diffStatus==='added'||d.diffStatus==='removed') return 1;
+  if (d.type==='Routine') return 0.9;
+  return d.impactScore>2?0.65:0.3;
+}
+function lcolor(l) {
+  if (l.edgeType==='call')   return 'rgba(167,139,250,0.25)';
+  if (l.edgeType==='write')  return 'rgba(239,68,68,0.28)';
+  if (l.diffStatus==='added')   return 'rgba(34,197,94,0.35)';
+  if (l.diffStatus==='removed') return 'rgba(239,68,68,0.3)';
+  return 'rgba(59,130,246,0.2)';
+}
+function ldash(l) {
+  if (l.edgeType==='call')  return '3 4';
+  if (l.edgeType==='write') return 'none';
+  return '5 4';
+}
+function larr(l,hl) {
+  if (hl)                    return 'url(#arr-hl)';
+  if (l.edgeType==='call')   return 'url(#arr-aoi)';
+  if (l.edgeType==='write')  return 'url(#arr-write)';
+  if (l.diffStatus)          return 'url(#arr-diff)';
+  return 'url(#arr-read)';
+}
+function tx(l){const dx=l.target.x-l.source.x,dy=l.target.y-l.source.y,dist=Math.sqrt(dx*dx+dy*dy)||1;return l.target.x-(nrad(l.target)+8)*(dx/dist);}
+function ty(l){const dx=l.target.x-l.source.x,dy=l.target.y-l.source.y,dist=Math.sqrt(dx*dx+dy*dy)||1;return l.target.y-(nrad(l.target)+8)*(dy/dist);}
+
+// ═══════════════════════════════════════════════════
+//  G — main galaxy controller
+// ═══════════════════════════════════════════════════
+const G=(()=>{
+  let data=null,sim=null,selId=null;
+  let showLbl=true,showRout=true,showTags=true,showAOIs=true,critOnly=false,showRead=true,showWrt=true;
+  let sbOpen=true,hpOpen=false;
+  const svg=d3.select('#gsvg');
+  let root;
+
+  const zoomb=d3.zoom().scaleExtent([0.02,14]).on('zoom',e=>{if(root)root.attr('transform',e.transform);});
+  svg.call(zoomb).on('dblclick.zoom',null);
+  svg.on('click',function(e){if(e.target===this)desel();});
+
+  function mkFilters(defs){
+    [{id:'gf-sun',c:'#f59e0b',dev:10},{id:'gf-cyan',c:'#22d3ee',dev:7},
+     {id:'gf-indigo',c:'#818cf8',dev:4},{id:'gf-green',c:'#4ade80',dev:5},
+     {id:'gf-red',c:'#f87171',dev:5},{id:'gf-sky',c:'#38bdf8',dev:4},
+     {id:'gf-violet',c:'#a78bfa',dev:7}]
+    .forEach(({id,c,dev})=>{
+      const f=defs.append('filter').attr('id',id).attr('x','-70%').attr('y','-70%').attr('width','240%').attr('height','240%');
+      f.append('feGaussianBlur').attr('stdDeviation',dev).attr('result','blur');
+      const m=f.append('feMerge');
+      m.append('feMergeNode').attr('in','blur');
+      m.append('feMergeNode').attr('in','SourceGraphic');
+    });
+  }
+  function mkArrows(defs){
+    [{id:'arr-read',c:'rgba(59,130,246,0.7)'},{id:'arr-write',c:'rgba(239,68,68,0.85)'},
+     {id:'arr-aoi',c:'rgba(167,139,250,0.8)'},{id:'arr-hl',c:'rgba(250,200,60,0.95)'},
+     {id:'arr-diff',c:'rgba(100,116,139,0.6)'}]
+    .forEach(({id,c})=>{
+      defs.append('marker').attr('id',id).attr('viewBox','0 -4 8 8').attr('refX',8).attr('refY',0)
+        .attr('markerWidth',6).attr('markerHeight',6).attr('orient','auto')
+        .append('path').attr('d','M0,-4L8,0L0,4').attr('fill',c);
+    });
+  }
+
+  function render(d){
+    data=d;
+    const isDiff=d.meta.mode==='diff';
+    document.getElementById('empty').style.display='none';
+    document.getElementById('cl').classList.add('show');
+    document.getElementById('btn-reset').style.display='';
+    document.getElementById('btn-png').style.display='';
+    if(!isDiff){
+      document.getElementById('btn-health').style.display='';
+      document.getElementById('btn-report').style.display='';
+    }
+    document.getElementById('mb').classList.toggle('show',isDiff);
+    document.getElementById('ds').classList.toggle('show',isDiff);
+    document.getElementById('diff-legend').style.display=isDiff?'':'none';
+    if(isDiff){
+      document.getElementById('mbf').textContent=`${d.meta.file_v1}  ⟷  ${d.meta.file_v2}`;
+      document.getElementById('ds-a').textContent=`+${d.meta.added} Added`;
+      document.getElementById('ds-r').textContent=`-${d.meta.removed} Removed`;
+      document.getElementById('ds-u').textContent=`${d.meta.unchanged} Unchanged`;
+    }
+    _stats(d); _list(d.nodes);
+    svg.selectAll('*').remove();
+    const defs=svg.append('defs');
+    mkFilters(defs); mkArrows(defs);
+    root=svg.append('g').attr('class','root');
+    const W=window.innerWidth,H=window.innerHeight;
+
+    let nodes=d.nodes.filter(n=>{
+      if(critOnly&&!n.isCritical&&!n.diffStatus)return false;
+      if(!showRout&&n.type==='Routine')return false;
+      if(!showTags&&n.type==='Tag')return false;
+      if(!showAOIs&&n.type==='AOI')return false;
+      return true;
+    }).map(n=>({...n}));
+    const ids=new Set(nodes.map(n=>n.id));
+    let links=d.links.filter(l=>{
+      if(!ids.has(l.source.id||l.source)||!ids.has(l.target.id||l.target))return false;
+      if(!showRead&&(l.edgeType==='read'||!l.edgeType))return false;
+      if(!showWrt&&l.edgeType==='write')return false;
+      return true;
+    }).map(l=>({...l}));
+
+    if(sim)sim.stop();
+    sim=d3.forceSimulation(nodes)
+      .force('link',d3.forceLink(links).id(n=>n.id)
+        .distance(l=>{const s=typeof l.source==='object'?l.source:nodes.find(n=>n.id===l.source);return(s&&s.isCritical)?150:s&&s.type==='AOI'?120:90;})
+        .strength(0.45))
+      .force('charge',d3.forceManyBody().strength(n=>n.type==='AOI'?-700:n.isCritical?-1200:n.type==='Routine'?-500:-220))
+      .force('center',d3.forceCenter(W/2,H/2))
+      .force('collision',d3.forceCollide().radius(n=>nrad(n)+10).strength(0.85))
+      .alphaDecay(0.012).velocityDecay(0.38);
+
+    const lsel=root.append('g').selectAll('line').data(links).join('line').attr('class','gl')
+      .attr('stroke',l=>lcolor(l))
+      .attr('stroke-width',l=>Math.sqrt(l.value||1)*1.1+0.5)
+      .attr('stroke-dasharray',l=>ldash(l))
+      .attr('marker-end',l=>larr(l,false));
+
+    const ngs=root.append('g').selectAll('g.ng').data(nodes,n=>n.id).join('g').attr('class','ng')
+      .call(d3.drag()
+        .on('start',(e,n)=>{if(!e.active)sim.alphaTarget(0.3).restart();n.fx=n.x;n.fy=n.y;})
+        .on('drag', (e,n)=>{n.fx=e.x;n.fy=e.y;})
+        .on('end',  (e,n)=>{if(!e.active)sim.alphaTarget(0);n.fx=null;n.fy=null;}))
+      .on('click',(e,n)=>{e.stopPropagation();_sel(n,nodes,links);})
+      .on('mouseover',(e,n)=>_tip(e,n)).on('mousemove',_tipm).on('mouseout',_tiph);
+
+    ngs.filter(n=>n.isCritical||n.type==='AOI'||n.diffStatus==='added'||n.diffStatus==='removed')
+      .append('circle').attr('r',n=>nrad(n)+10).attr('fill','none')
+      .attr('stroke',n=>ncolor(n)).attr('stroke-width',0.8).attr('stroke-opacity',0.2).attr('stroke-dasharray','4 5');
+    ngs.filter(n=>n.isCritical||n.type==='Routine'||n.type==='AOI'||n.diffStatus)
+      .append('circle').attr('r',n=>nrad(n)+7).attr('fill',n=>ncolor(n))
+      .attr('fill-opacity',n=>n.isCritical||n.type==='AOI'?0.1:0.06).attr('filter',n=>nglow(n));
+
+    ngs.each(function(n){
+      const g=d3.select(this);
+      const c=ncolor(n),gid='rg_'+n.id.replace(/[^a-z0-9]/gi,'_');
+      const grad=defs.append('radialGradient').attr('id',gid).attr('cx','35%').attr('cy','30%');
+      try{const br=d3.color(c).brighter(1.5).formatHex(),dk=d3.color(c).darker(1.5).formatHex();
+        grad.append('stop').attr('offset','0%').attr('stop-color',br);
+        grad.append('stop').attr('offset','100%').attr('stop-color',dk);}
+      catch(e){grad.append('stop').attr('offset','0%').attr('stop-color',c);}
+      g.append('circle').attr('r',nrad(n)).attr('fill',`url(#${gid})`)
+        .attr('stroke',c).attr('stroke-width',n.isCritical||n.type==='AOI'?1.8:0.6).attr('stroke-opacity',0.75)
+        .attr('filter',nglow(n));
+    });
+
+    // AOI diamond overlay
+    ngs.filter(n=>n.type==='AOI').append('text')
+      .attr('text-anchor','middle').attr('dominant-baseline','central')
+      .attr('font-size',n=>Math.max(8,nrad(n)*0.7)+'px').attr('pointer-events','none')
+      .attr('fill','rgba(255,255,255,0.5)').text('◈');
+
+    ngs.append('text').attr('class','nlbl')
+      .attr('dy',n=>nrad(n)+14).attr('text-anchor','middle')
+      .attr('font-size',n=>n.isCritical?'12px':n.type==='AOI'?'11px':n.type==='Routine'?'11px':'9.5px')
+      .attr('font-family','IBM Plex Mono,monospace').attr('fill',n=>ncolor(n))
+      .attr('opacity',n=>lalpha(n,showLbl)).attr('pointer-events','none').text(n=>n.label);
+
+    sim.on('tick',()=>{
+      lsel.attr('x1',l=>l.source.x).attr('y1',l=>l.source.y).attr('x2',l=>tx(l)).attr('y2',l=>ty(l));
+      ngs.attr('transform',n=>`translate(${n.x},${n.y})`);
+    });
+    sim.on('end',()=>_fit());
+    document.getElementById('stxt').textContent=isDiff
+      ?`Diff: ${d.meta.file_v1} ⟷ ${d.meta.file_v2} · +${d.meta.added} added -${d.meta.removed} removed`
+      :`${d.meta.source_file} · ${d.meta.total_nodes} nodes · ${d.meta.total_links} links · ${d.meta.aoi_count||0} AOIs`;
+  }
+
+  function _sel(n,nodes,links){
+    selId=n.id;
+    const conn=new Set([n.id]);
+    links.forEach(l=>{
+      const s=typeof l.source==='object'?l.source.id:l.source;
+      const t=typeof l.target==='object'?l.target.id:l.target;
+      if(s===n.id)conn.add(t);if(t===n.id)conn.add(s);
+    });
+    d3.selectAll('.ng').attr('opacity',x=>conn.has(x.id)?1:0.08);
+    d3.selectAll('.gl')
+      .attr('stroke',l=>{
+        const s=typeof l.source==='object'?l.source.id:l.source;
+        const t=typeof l.target==='object'?l.target.id:l.target;
+        return(s===n.id||t===n.id)?'rgba(250,200,60,.95)':lcolor(l).replace(/[\d.]+\)$/,'0.05)');
+      })
+      .attr('stroke-width',l=>{
+        const s=typeof l.source==='object'?l.source.id:l.source;
+        const t=typeof l.target==='object'?l.target.id:l.target;
+        return(s===n.id||t===n.id)?2.5:Math.sqrt(l.value||1)*1.1+0.5;
+      })
+      .attr('marker-end',l=>{
+        const s=typeof l.source==='object'?l.source.id:l.source;
+        const t=typeof l.target==='object'?l.target.id:l.target;
+        return larr(l,s===n.id||t===n.id);
+      });
+    d3.selectAll('.ni').classed('active',x=>x.id===n.id);
+    _insp(n,nodes,links);
+  }
+  function desel(){
+    selId=null;closeInsp();
+    d3.selectAll('.ng').attr('opacity',1);
+    d3.selectAll('.gl').attr('stroke',l=>lcolor(l)).attr('stroke-width',l=>Math.sqrt(l.value||1)*1.1+0.5).attr('marker-end',l=>larr(l,false));
+    d3.selectAll('.ni').classed('active',false);
+  }
+
+  function _insp(n,nodes,links){
+    document.getElementById('insp').classList.add('open');
+    const nbrs=[];
+    links.forEach(l=>{
+      const s=typeof l.source==='object'?l.source.id:l.source;
+      const t=typeof l.target==='object'?l.target.id:l.target;
+      if(s===n.id){const x=nodes.find(x=>x.id===t);if(x)nbrs.push({x,dir:'→',et:l.edgeType,v:l.value});}
+      else if(t===n.id){const x=nodes.find(x=>x.id===s);if(x)nbrs.push({x,dir:'←',et:l.edgeType,v:l.value});}
+    });
+    const c=ncolor(n);
+    const typeBadge=n.type==='AOI'?`<span class="ibadge aoi">◈ AOI</span>`:n.type==='Routine'?`<span class="ibadge routine">Routine</span>`:`<span class="ibadge tag">Tag</span>`;
+    const diffBadge=n.diffStatus?`<span class="ibadge ${n.diffStatus}">${n.diffStatus.toUpperCase()}</span>`:'';
+    const critBadge=n.isCritical?`<span class="ibadge crit">☀ CRITICAL</span>`:'';
+    const safeBadge=n.isSafety?`<span class="ibadge safe">⚠ SAFETY</span>`:'';
+
+    // AOI-specific fields
+    const aoiMeta=n.type==='AOI'?`
+      <div class="irow"><span class="il">Revision</span><span class="iv">${n.revision||'—'}</span></div>
+      <div class="irow"><span class="il">Params</span><span class="iv">${n.paramCount||0}</span></div>
+      ${(n.inputParams||[]).length?`<div class="irow"><span class="il">Inputs</span><span class="iv" style="font-size:9px">${(n.inputParams||[]).join(', ')}</span></div>`:''}
+      ${(n.outputParams||[]).length?`<div class="irow"><span class="il">Outputs</span><span class="iv" style="font-size:9px">${(n.outputParams||[]).join(', ')}</span></div>`:''}
+      <div class="irow"><span class="il">Called by</span><span class="iv">${n.calledByCount||0} routine(s)</span></div>`:'';
+
+    document.getElementById('ib').innerHTML=`
+      <div class="iname" style="color:${c}">${n.label}</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px">${typeBadge}${critBadge}${diffBadge}${safeBadge}</div>
+      ${n.dataType?`<div class="irow"><span class="il">Data Type</span><span class="iv">${n.dataType}</span></div>`:''}
+      ${n.scope?`<div class="irow"><span class="il">Scope</span><span class="iv">${n.scope}</span></div>`:''}
+      ${n.program?`<div class="irow"><span class="il">Program</span><span class="iv">${n.program}</span></div>`:''}
+      ${aoiMeta}
+      ${n.description?`<div style="font-size:9px;color:var(--t3);margin-top:4px;line-height:1.4">${n.description}</div>`:''}
+      <hr class="idiv">
+      <div class="isub">Impact Score</div>
+      <div class="iscore" style="color:${n.isCritical?'#f59e0b':'#60a5fa'}">${n.impactScore}</div>
+      <hr class="idiv">
+      <div class="isub">Connected (${nbrs.length})</div>
+      ${nbrs.slice(0,14).map(nb=>`<div class="nc" onclick="G.focus('${nb.x.id}')"><span style="color:var(--t3);flex-shrink:0">${nb.dir}</span><span class="nc-et ${nb.et||'read'}">${nb.et||'read'}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nb.x.label}</span></div>`).join('')}
+      ${nbrs.length>14?`<div style="font-size:8.5px;color:var(--t3);padding:4px 2px">+${nbrs.length-14} more</div>`:''}
+    `;
+  }
+  function closeInsp(){document.getElementById('insp').classList.remove('open');}
+
+  function showHealth(){
+    if(!data||!data.meta.health)return;
+    hpOpen=!hpOpen;
+    const hp=document.getElementById('hp');hp.classList.toggle('open',hpOpen);
+    if(!hpOpen)return;
+    const h=data.meta.health,gc={'A':'#22c55e','B':'#86efac','C':'#fbbf24','D':'#f97316'}[h.grade]||'#ef4444';
+    const sc={'warning':'#f59e0b','info':'#60a5fa','error':'#ef4444'};
+    document.getElementById('hp-b').innerHTML=`
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <div style="font-family:Orbitron,monospace;font-size:32px;font-weight:900;color:${gc}">${h.grade}</div>
+        <div style="flex:1">
+          <div class="hp-bar-bg"><div class="hp-bar" style="width:${h.score}%;background:${gc}"></div></div>
+          <div style="font-size:10px;color:var(--t2)">${h.score}/100 · ${h.total_issues} issue(s)</div>
+        </div>
+      </div>
+      ${!h.issues.length?`<div style="color:#22c55e;font-size:11px;padding:6px 0">✅ No issues found — code is clean!</div>`:''}
+      ${h.issues.map(i=>`<div class="ii">
+        <span class="ib" style="background:${sc[i.severity]||'#64748b'}22;color:${sc[i.severity]||'#64748b'};border:1px solid ${sc[i.severity]||'#64748b'}44">${i.severity.toUpperCase()}</span>
+        <div><div style="color:var(--text)">${i.message}</div><div style="font-size:9px;color:var(--t3)">${i.code}</div></div>
+      </div>`).join('')}`;
+  }
+
+  const tip=document.getElementById('tip');
+  function _tip(e,n){
+    tip.innerHTML=`<div class="tn">${n.label}</div>
+      <div class="tr2"><span class="tl">Type</span><span class="tv">${n.type}</span></div>
+      ${n.dataType?`<div class="tr2"><span class="tl">Data</span><span class="tv">${n.dataType}</span></div>`:''}
+      ${n.type==='AOI'?`<div class="tr2"><span class="tl">Rev</span><span class="tv">${n.revision||'1.0'}</span></div><div class="tr2"><span class="tl">Called by</span><span class="tv">${n.calledByCount||0}x</span></div>`:''}
+      <div class="tr2"><span class="tl">Impact</span><span class="tv">${n.impactScore}</span></div>
+      ${n.diffStatus?`<div class="tr2"><span class="tl">Diff</span><span class="tv" style="color:${ncolor(n)}">${n.diffStatus}</span></div>`:''}
+      ${n.isCritical?'<div class="tc">☀ CRITICAL NODE</div>':''}`;
+    tip.classList.add('show');
+  }
+  function _tipm(e){tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY-10)+'px';}
+  function _tiph(){tip.classList.remove('show');}
+
+  function _fit(){
+    if(!root)return;const bb=root.node().getBBox();
+    if(!bb.width||!bb.height)return;
+    const W=window.innerWidth,H=window.innerHeight,pad=80;
+    const sc=Math.min((W-pad*2)/bb.width,(H-pad*2)/bb.height,1.5);
+    svg.transition().duration(800).call(zoomb.transform,d3.zoomIdentity.translate(W/2-(bb.x+bb.width/2)*sc,H/2-(bb.y+bb.height/2)*sc).scale(sc));
+  }
+
+  function _list(nodes,f=''){
+    const fl=f.toLowerCase();
+    const sc=document.getElementById('scnt');
+    const filtered=nodes.filter(n=>!fl||n.label.toLowerCase().includes(fl)||(n.dataType||'').toLowerCase().includes(fl)||(n.type||'').toLowerCase().includes(fl))
+      .sort((a,b)=>b.impactScore-a.impactScore);
+    sc.textContent=f?`${filtered.length}/${nodes.length}`:'';
+    document.getElementById('nl').innerHTML=filtered.map(n=>{
+      const c=ncolor(n);
+      const sym=n.type==='AOI'?'◈ ':'';
+      return `<div class="ni${n.isCritical?' sun':''}" onclick="G.focus('${n.id}')">
+        <div class="nd" style="background:${c};box-shadow:0 0 4px ${c}88"></div>
+        <span class="nn">${sym}${n.label}</span>
+        <span class="ns">${n.diffStatus?n.diffStatus[0].toUpperCase():n.impactScore}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function _stats(d){
+    document.getElementById('swp').style.display='';
+    document.getElementById('s-n').textContent=d.meta.total_nodes;
+    document.getElementById('s-l').textContent=d.meta.total_links;
+    document.getElementById('s-c').textContent=d.meta.critical_nodes||d.meta.added||'—';
+    document.getElementById('s-r').textContent=d.meta.routine_count||'—';
+    document.getElementById('s-a').textContent=d.meta.aoi_count!=null?d.meta.aoi_count:'—';
+    document.getElementById('s-f').textContent='📁 '+(d.meta.source_file||d.meta.file_v2||'');
+  }
+
+  return{
+    render,getData:()=>data,
+    focus(id){
+      if(!data)return;
+      const nodes=d3.selectAll('.ng').data(),n=nodes.find(x=>x.id===id);if(!n)return;
+      _sel(n,nodes,d3.selectAll('.gl').data());
+      const W=window.innerWidth,H=window.innerHeight;
+      svg.transition().duration(600).call(zoomb.transform,d3.zoomIdentity.translate(W/2-n.x*2,H/2-n.y*2).scale(2));
+    },
+    closeInsp:()=>{closeInsp();desel();},
+    showHealth,fitGraph:_fit,
+    toggleSB(){
+      sbOpen=!sbOpen;
+      document.getElementById('sb').classList.toggle('hide',!sbOpen);
+      document.getElementById('sbt').textContent=sbOpen?'‹':'›';
+      document.getElementById('zb').classList.toggle('sl',!sbOpen);
+    },
+    setLbl(v){showLbl=v;d3.selectAll('.nlbl').attr('opacity',n=>lalpha(n,showLbl));},
+    setRout(v){showRout=v;if(data)render(data);},
+    setTags(v){showTags=v;if(data)render(data);},
+    setAOIs(v){showAOIs=v;if(data)render(data);},
+    setCrit(v){critOnly=v;if(data)render(data);},
+    setRead(v){showRead=v;if(data)render(data);},
+    setWrt(v){showWrt=v;if(data)render(data);},
+    buildList:_list,zoom:zoomb,svg,
+  };
+})();
+
+// ═══════════════════════════════════════════════════
+//  WIRING
+// ═══════════════════════════════════════════════════
+[['t-lbl',v=>G.setLbl(v)],['t-rout',v=>G.setRout(v)],['t-tags',v=>G.setTags(v)],
+ ['t-aois',v=>G.setAOIs(v)],['t-crit',v=>G.setCrit(v)],['t-read',v=>G.setRead(v)],
+ ['t-wrt',v=>G.setWrt(v)]]
+.forEach(([id,cb])=>document.getElementById(id).addEventListener('click',function(){this.classList.toggle('on');cb(this.classList.contains('on'));}));
+
+document.getElementById('si').addEventListener('input',e=>{
+  const d=G.getData();if(!d)return;
+  G.buildList(d.nodes,e.target.value);
+  const f=e.target.value.toLowerCase();
+  if(f){d3.selectAll('.ng').attr('opacity',n=>n.label.toLowerCase().includes(f)?1:0.07);d3.selectAll('.nlbl').attr('opacity',n=>n.label.toLowerCase().includes(f)?1:0);}
+  else{d3.selectAll('.ng').attr('opacity',1);d3.selectAll('.nlbl').attr('opacity',n=>({isCritical:n.isCritical,type:n.type,impactScore:n.impactScore})&&(n.isCritical||n.type==='AOI'?1:n.type==='Routine'?0.9:n.impactScore>2?0.65:0.3));}
+});
+
+document.getElementById('z+').onclick=()=>G.svg.transition().duration(280).call(G.zoom.scaleBy,1.45);
+document.getElementById('z-').onclick=()=>G.svg.transition().duration(280).call(G.zoom.scaleBy,0.7);
+document.getElementById('z0').onclick=()=>G.fitGraph();
+
+// File upload
+const fi=document.getElementById('fi'),upz=document.getElementById('upz');
+document.getElementById('btn-up').onclick=()=>fi.click();
+upz.addEventListener('click',()=>fi.click());
+upz.addEventListener('dragover',e=>{e.preventDefault();upz.classList.add('dov');});
+upz.addEventListener('dragleave',()=>upz.classList.remove('dov'));
+upz.addEventListener('drop',e=>{
+  e.preventDefault();upz.classList.remove('dov');
+  const fs=e.dataTransfer.files;
+  if(fs.length>=2)doDiff(fs[0],fs[1]);else if(fs.length===1)doFile(fs[0]);
+});
+fi.addEventListener('change',()=>{if(fi.files[0])doFile(fi.files[0]);});
+
+// Diff
+const fi2=document.getElementById('fi2'),dfz=document.getElementById('dfz');
+document.getElementById('btn-diff').onclick=()=>fi2.click();
+dfz.addEventListener('click',()=>fi2.click());
+fi2.addEventListener('change',()=>{if(fi2.files.length>=2)doDiff(fi2.files[0],fi2.files[1]);});
+
+function doFile(file){
+  load(true,'PARSING L5X…');
+  if(window._pyodideReady){pyoParse(file);return;}
+  const fd=new FormData();fd.append('file',file);
+  fetch('/api/parse',{method:'POST',body:fd}).then(r=>r.json())
+    .then(d=>{load(false);if(d.error)throw new Error(d.error);G.render(d);})
+    .catch(()=>readFile(file).then(xml=>{try{G.render(jsparse(xml,file.name));}catch(e){alert('Parse error: '+e.message);}load(false);}));
+}
+function doDiff(f1,f2){
+  load(true,'COMPARING VERSIONS…');
+  const fd=new FormData();fd.append('file_v1',f1);fd.append('file_v2',f2);
+  fetch('/api/diff',{method:'POST',body:fd}).then(r=>r.json())
+    .then(d=>{load(false);if(d.error)throw new Error(d.error);G.render(d);})
+    .catch(()=>Promise.all([readFile(f1),readFile(f2)]).then(([x1,x2])=>{try{G.render(jsdiff(x1,x2,f1.name,f2.name));}catch(e){alert('Diff error: '+e.message);}load(false);}));
+}
+
+document.getElementById('btn-demo').onclick=()=>{
+  load(true,'LOADING DEMO…');
+  fetch('/api/sample').then(r=>r.json()).then(d=>{load(false);G.render(d);}).catch(()=>{load(false);G.render(DEMO);});
+};
+document.getElementById('btn-reset').onclick=()=>location.reload();
+document.getElementById('btn-health').onclick=()=>G.showHealth();
+document.getElementById('btn-report').onclick=()=>{
+  const d=G.getData();if(!d)return;
+  load(true,'GENERATING REPORT…');
+  fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})
+    .then(r=>r.blob()).then(blob=>{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='plc_galaxy_report.html';a.click();load(false);
+    }).catch(()=>{load(false);alert('Report generation failed — server may not be running.');});
+};
+document.getElementById('btn-png').onclick=()=>{
+  const el=document.getElementById('gsvg'),W=el.clientWidth,H=el.clientHeight;
+  const xml=new XMLSerializer().serializeToString(el);
+  const c=document.createElement('canvas');c.width=W*2;c.height=H*2;
+  const ctx=c.getContext('2d');ctx.scale(2,2);ctx.fillStyle='#000008';ctx.fillRect(0,0,W,H);
+  const img=new Image(),blob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'});
+  img.onload=()=>{ctx.drawImage(img,0,0);const a=document.createElement('a');a.download='plc-galaxy.png';a.href=c.toDataURL('image/png');a.click();};
+  img.src=URL.createObjectURL(blob);
+};
+
+function load(v,msg=''){document.getElementById('ld').classList.toggle('show',v);if(msg)document.getElementById('ldm').textContent=msg;}
+function readFile(f){return new Promise(r=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.readAsText(f);});}
+window.addEventListener('resize',()=>{if(G.getData())G.fitGraph();});
+
+// ═══════════════════════════════════════════════════
+//  PYODIDE ZERO-FOOTPRINT
+// ═══════════════════════════════════════════════════
+window._pyodideReady=false;
+const pyb=document.getElementById('pb');
+(async()=>{
+  try{
+    pyb.classList.add('show');
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js';
+    s.onload=async()=>{
+      try{
+        const py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/'});
+        window._py=py;window._pyodideReady=true;
+        pyb.textContent='🔒 Zero-footprint mode active';pyb.classList.add('ready');
+      }catch(e){pyb.classList.remove('show');}
+    };
+    s.onerror=()=>pyb.classList.remove('show');
+    document.head.appendChild(s);
+  }catch(e){pyb.classList.remove('show');}
+})();
+
+async function pyoParse(file){
+  try{
+    const xml=await readFile(file);
+    const py=window._py;
+    const src=await fetch('/static/l5x_parser.py').then(r=>r.text()).catch(()=>null);
+    if(!src)throw new Error('Parser source unavailable');
+    py.globals.set('_xml',xml);py.globals.set('_fname',file.name);
+    await py.runPythonAsync(`
+import json,tempfile,os
+exec(open('/dev/stdin').read() if False else compile("""${src.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n')}""","<l5x_parser>","exec"))
+t=tempfile.NamedTemporaryFile(suffix='.L5X',delete=False,mode='w',encoding='utf-8')
+t.write(_xml);t.close()
+r=parse_l5x(t.name);r['meta']['source_file']=_fname;os.unlink(t.name)
+_res=json.dumps(r)`);
+    G.render(JSON.parse(py.globals.get('_res')));load(false);
+  }catch(e){window._pyodideReady=false;doFile(file);}
+}
+
+// ═══════════════════════════════════════════════════
+//  CLIENT-SIDE JS PARSER (fallback)
+// ═══════════════════════════════════════════════════
+function jsparse(xml,fname){
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const WI=new Set(['OTE','OTL','OTU','MOV','MOVE','COP','FLL','CLR','ADD','SUB','MUL','DIV','MOD','NEG','AND','OR','XOR','NOT','SCL','GSV','SSV','TON','TOF','RTO','CTU','CTD','RES']);
+  const RI=new Set(['XIC','XIO','ONS','OSR','OSF','EQU','NEQ','LES','LEQ','GRT','GEQ','LIM']);
+  const KW=new Set([...WI,...RI,'JSR','RET','SBR','JMP','LBL','MSG','PID','BSL','BSR','FAL','BOOL','SINT','INT','DINT','LINT','REAL','STRING','TIMER','COUNTER','DN','EN','TT','CU','CD','ACC','PRE','POS','true','false','TRUE','FALSE']);
+  const tags={},routs={},aoidefs={};
+  doc.querySelectorAll('Controller > Tags > Tag').forEach(t=>{const n=t.getAttribute('Name');if(n)tags[n]={dataType:t.getAttribute('DataType')||'BOOL',scope:'Controller',description:t.querySelector('Description')?.textContent||''};});
+  doc.querySelectorAll('AddOnInstructionDefinition').forEach(a=>{
+    const an=a.getAttribute('Name');if(!an)return;
+    const params=[...a.querySelectorAll('Parameters > Parameter')].map(p=>({name:p.getAttribute('Name'),usage:p.getAttribute('Usage')||'Input',dataType:p.getAttribute('DataType')||'BOOL',required:true}));
+    aoidefs[an]={params,isSafety:a.getAttribute('Safety')==='true',revision:a.getAttribute('Revision')||'1.0',calledBy:[]};
+  });
+  const aoiUpper=Object.fromEntries(Object.keys(aoidefs).map(k=>[k.toUpperCase(),k]));
+  doc.querySelectorAll('Program').forEach(prog=>{
+    const pn=prog.getAttribute('Name')||'Program';
+    prog.querySelectorAll('Tags > Tag').forEach(t=>{const n=t.getAttribute('Name');if(n)tags[n]={dataType:t.getAttribute('DataType')||'BOOL',scope:pn,description:''};});
+    prog.querySelectorAll('Routine').forEach(r=>{
+      const rn=r.getAttribute('Name')||'R';const rungs=[];
+      r.querySelectorAll('Rung > Text').forEach(tx=>{if(tx.textContent)rungs.push(tx.textContent);});
+      routs[`${pn}.${rn}`]={shortName:rn,program:pn,rungs};
+    });
+  });
+  const allT=new Set(Object.keys(tags));
+  const em={};const jsr_called=new Set();const aoi_calls={};
+  const IR=/\b([A-Za-z][A-Za-z0-9_]*)\s*\(([^)]*)\)/g;
+  const JSR=/\bJSR\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)/g;
+  Object.entries(routs).forEach(([rk,rd])=>{
+    rd.rungs.forEach(tx=>{
+      let m;JSR.lastIndex=0;
+      while((m=JSR.exec(tx))!==null){const cn=m[1];Object.entries(routs).forEach(([k2,r2])=>{if(r2.shortName===cn)jsr_called.add(k2);});}
+      IR.lastIndex=0;
+      while((m=IR.exec(tx))!==null){
+        const raw=m[1],instr=raw.toUpperCase(),args=m[2].split(',').map(a=>a.trim());
+        const aoiKey=aoiUpper[instr];
+        if(aoiKey){
+          aoidefs[aoiKey].calledBy.push(rk);
+          if(!aoi_calls[rk])aoi_calls[rk]=[];
+          aoi_calls[rk].push(aoiKey);
+          em[`${rk}|||AOI.${aoiKey}|||call`]=(em[`${rk}|||AOI.${aoiKey}|||call`]||0)+1;
+          const ps=aoidefs[aoiKey].params;
+          args.forEach((a,i)=>{const b=a.split('.')[0];if(allT.has(b)&&i<ps.length){const et=ps[i].usage==='Output'||ps[i].usage==='InOut'?'write':'read';em[`${rk}|||${b}|||${et}`]=(em[`${rk}|||${b}|||${et}`]||0)+1;}});
+        }else if(KW.has(instr)&&!WI.has(instr)&&!RI.has(instr)){
+          // skip
+        }else if(WI.has(instr)){
+          args.forEach((a,i)=>{const b=a.split('.')[0];if(allT.has(b))em[`${rk}|||${b}|||${i===0?'write':'read'}`]=(em[`${rk}|||${b}|||${i===0?'write':'read'}`]||0)+1;});
+        }else{
+          args.forEach(a=>{const b=a.split('.')[0];if(allT.has(b))em[`${rk}|||${b}|||read`]=(em[`${rk}|||${b}|||read`]||0)+1;});
+        }
+      }
+    });
+  });
+  const links=Object.entries(em).map(([k,v])=>{const[s,t,et]=k.split('|||');return{source:s,target:t,value:v,edgeType:et};});
+  const lc={};links.forEach(l=>{lc[l.source]=(lc[l.source]||0)+1;lc[l.target]=(lc[l.target]||0)+1;});
+  const C=5,ENTRY=new Set(['main','mainroutine','main_routine']);
+  const nodes=[
+    ...Object.entries(tags).map(([n,d])=>({id:n,label:n,type:'Tag',group:1,dataType:d.dataType,description:d.description,scope:d.scope,linkCount:lc[n]||0,impactScore:lc[n]||0,isCritical:(lc[n]||0)>=C})),
+    ...Object.entries(routs).map(([rk,rd])=>({id:rk,label:rd.shortName,type:'Routine',group:2,program:rd.program,linkCount:lc[rk]||0,impactScore:lc[rk]||0,isCritical:(lc[rk]||0)>=C,aoiCalls:aoi_calls[rk]||[]})),
+    ...Object.entries(aoidefs).map(([an,ad])=>{const cnt=lc[`AOI.${an}`]||0,cc=new Set(ad.calledBy).size,sc=cnt+cc;return{id:`AOI.${an}`,label:an,type:'AOI',group:3,revision:ad.revision,isSafety:ad.isSafety,paramCount:ad.params.length,inputParams:ad.params.filter(p=>p.usage==='Input'||p.usage==='InOut').map(p=>p.name),outputParams:ad.params.filter(p=>p.usage==='Output'||p.usage==='InOut').map(p=>p.name),calledBy:[...new Set(ad.calledBy)],calledByCount:cc,linkCount:cnt,impactScore:sc,isCritical:sc>=C};}),
+  ];
+  const issues=[],lnt={score:100};
+  Object.entries(routs).forEach(([rk,rd])=>{if(!jsr_called.has(rk)&&!ENTRY.has(rd.shortName.toLowerCase())){issues.push({severity:'warning',code:'ORPHANED_ROUTINE',node:rk,message:`Routine '${rd.shortName}' is never called via JSR`});lnt.score-=5;}});
+  nodes.filter(n=>n.type==='Tag'&&n.impactScore===0).forEach(n=>{issues.push({severity:'info',code:'UNUSED_TAG',node:n.id,message:`Tag '${n.label}' has no references`});lnt.score-=2;});
+  Object.entries(aoidefs).forEach(([an,ad])=>{if(!ad.calledBy.length){issues.push({severity:'warning',code:'UNUSED_AOI',node:`AOI.${an}`,message:`AOI '${an}' defined but never called`});lnt.score-=4;}else if(ad.isSafety)issues.push({severity:'info',code:'SAFETY_AOI_USAGE',node:`AOI.${an}`,message:`Safety AOI '${an}' in use — verify SIL level`});});
+  const hs=Math.max(0,lnt.score);
+  return{meta:{source_file:fname,controller:doc.querySelector('Controller')?.getAttribute('Name')||'Unknown',total_nodes:nodes.length,total_links:links.length,critical_nodes:nodes.filter(n=>n.isCritical).length,tag_count:Object.keys(tags).length,routine_count:Object.keys(routs).length,aoi_count:Object.keys(aoidefs).length,programs:[...new Set(Object.values(routs).map(r=>r.program))],health:{score:hs,grade:hs>=90?'A':hs>=75?'B':hs>=60?'C':hs>=40?'D':'F',total_issues:issues.length,orphaned_routines:[],unused_tags:[],fat_rungs:[],issues},cross_reference:{cross_program_tag_count:0,cross_program_tags:[]}},nodes,links,aoi_catalog:Object.entries(aoidefs).map(([n,d])=>({name:n,revision:d.revision,isSafety:d.isSafety,description:'',paramCount:d.params.length,params:d.params,calledBy:[...new Set(d.calledBy)],usageCount:new Set(d.calledBy).size}))};
+}
+function jsdiff(xml1,xml2,f1,f2){
+  const m1=jsparse(xml1,f1),m2=jsparse(xml2,f2);
+  const i1=new Set(m1.nodes.map(n=>n.id)),i2=new Set(m2.nodes.map(n=>n.id));
+  const added=[...i2].filter(x=>!i1.has(x)),removed=[...i1].filter(x=>!i2.has(x)),common=[...i1].filter(x=>i2.has(x));
+  const an={};m1.nodes.forEach(n=>{an[n.id]={...n,diffStatus:'removed'};});m2.nodes.forEach(n=>{an[n.id]={...n,diffStatus:added.includes(n.id)?'added':'unchanged'};});
+  const l1=new Set(m1.links.map(l=>`${l.source}|${l.target}`));const l2=new Set(m2.links.map(l=>`${l.source}|${l.target}`));
+  const al=[...m2.links.map(l=>({...l,diffStatus:l1.has(`${l.source}|${l.target}`)?'unchanged':'added'})),...m1.links.filter(l=>!l2.has(`${l.source}|${l.target}`)).map(l=>({...l,diffStatus:'removed'}))];
+  return{meta:{mode:'diff',file_v1:f1,file_v2:f2,added:added.length,removed:removed.length,unchanged:common.length,total_nodes:Object.keys(an).length,total_links:al.length,critical_nodes:0,aoi_diff:{added:[],removed:[],changed:[]}},nodes:Object.values(an),links:al,aoi_catalog:m2.aoi_catalog||[]};
+}
+
+// ═══════════════════════════════════════════════════
+//  EMBEDDED DEMO DATA
+// ═══════════════════════════════════════════════════
+const DEMO={"meta":{"source_file":"sample_program.L5X","controller":"DemoController","total_nodes":31,"total_links":58,"critical_nodes":8,"tag_count":22,"routine_count":6,"aoi_count":3,"program_count":1,"programs":["MainProgram"],"health":{"score":91,"grade":"A","total_issues":2,"orphaned_routines":[],"unused_tags":[],"fat_rungs":[],"issues":[{"severity":"warning","code":"ORPHANED_ROUTINE","node":"MainProgram.CounterReset","message":"Routine 'CounterReset' is never called via JSR"},{"severity":"info","code":"SAFETY_AOI_USAGE","node":"AOI.SafetyGate","message":"Safety AOI 'SafetyGate' is in use — verify SIL level"}]},"cross_reference":{"cross_program_tag_count":0,"cross_program_tags":[]}},"nodes":[{"id":"Motor_Speed_Ref","label":"Motor_Speed_Ref","type":"Tag","group":1,"dataType":"REAL","description":"Motor Speed Reference in RPM","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Motor_Speed_FB","label":"Motor_Speed_FB","type":"Tag","group":1,"dataType":"REAL","description":"Motor Speed Feedback","scope":"Controller","linkCount":1,"impactScore":1,"isCritical":false},{"id":"Motor_Enable","label":"Motor_Enable","type":"Tag","group":1,"dataType":"BOOL","description":"Motor Enable Signal","scope":"Controller","linkCount":4,"impactScore":4,"isCritical":false},{"id":"Motor_Fault","label":"Motor_Fault","type":"Tag","group":1,"dataType":"BOOL","description":"Motor Fault Indicator","scope":"Controller","linkCount":3,"impactScore":3,"isCritical":false},{"id":"Conveyor_Speed","label":"Conveyor_Speed","type":"Tag","group":1,"dataType":"REAL","description":"Conveyor Belt Speed","scope":"Controller","linkCount":1,"impactScore":1,"isCritical":false},{"id":"Conveyor_Running","label":"Conveyor_Running","type":"Tag","group":1,"dataType":"BOOL","description":"Conveyor Running Status","scope":"Controller","linkCount":3,"impactScore":3,"isCritical":false},{"id":"Temp_Sensor_1","label":"Temp_Sensor_1","type":"Tag","group":1,"dataType":"REAL","description":"Temperature Sensor Zone 1","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Temp_Sensor_2","label":"Temp_Sensor_2","type":"Tag","group":1,"dataType":"REAL","description":"Temperature Sensor Zone 2","scope":"Controller","linkCount":1,"impactScore":1,"isCritical":false},{"id":"Temp_Setpoint","label":"Temp_Setpoint","type":"Tag","group":1,"dataType":"REAL","description":"Temperature Setpoint","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Heater_Output","label":"Heater_Output","type":"Tag","group":1,"dataType":"BOOL","description":"Heater Output Control","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"PID_Output","label":"PID_Output","type":"Tag","group":1,"dataType":"REAL","description":"PID Controller Output","scope":"Controller","linkCount":3,"impactScore":3,"isCritical":false},{"id":"E_Stop","label":"E_Stop","type":"Tag","group":1,"dataType":"BOOL","description":"Emergency Stop Button","scope":"Controller","linkCount":3,"impactScore":3,"isCritical":false},{"id":"Safety_OK","label":"Safety_OK","type":"Tag","group":1,"dataType":"BOOL","description":"Safety System OK Signal","scope":"Controller","linkCount":6,"impactScore":6,"isCritical":true},{"id":"Production_Count","label":"Production_Count","type":"Tag","group":1,"dataType":"DINT","description":"Production Part Counter","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Reject_Count","label":"Reject_Count","type":"Tag","group":1,"dataType":"DINT","description":"Rejected Part Counter","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Alarm_Active","label":"Alarm_Active","type":"Tag","group":1,"dataType":"BOOL","description":"Any Alarm Active","scope":"Controller","linkCount":3,"impactScore":3,"isCritical":false},{"id":"System_Ready","label":"System_Ready","type":"Tag","group":1,"dataType":"BOOL","description":"System Ready for Production","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Valve_Inlet","label":"Valve_Inlet","type":"Tag","group":1,"dataType":"BOOL","description":"Inlet Valve Control","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Valve_Outlet","label":"Valve_Outlet","type":"Tag","group":1,"dataType":"BOOL","description":"Outlet Valve Control","scope":"Controller","linkCount":2,"impactScore":2,"isCritical":false},{"id":"Pressure_Sensor","label":"Pressure_Sensor","type":"Tag","group":1,"dataType":"REAL","description":"System Pressure Sensor","scope":"Controller","linkCount":1,"impactScore":1,"isCritical":false},{"id":"Motor_Timer","label":"Motor_Timer","type":"Tag","group":1,"dataType":"TIMER","description":"Motor Start Timer","scope":"MainProgram","linkCount":1,"impactScore":1,"isCritical":false},{"id":"Fault_Timer","label":"Fault_Timer","type":"Tag","group":1,"dataType":"TIMER","description":"Fault Delay Timer","scope":"MainProgram","linkCount":1,"impactScore":1,"isCritical":false},{"id":"MainProgram.Main","label":"Main","type":"Routine","group":2,"program":"MainProgram","linkCount":3,"impactScore":3,"isCritical":false,"aoiCalls":[]},{"id":"MainProgram.MotorControl","label":"MotorControl","type":"Routine","group":2,"program":"MainProgram","linkCount":11,"impactScore":11,"isCritical":true,"aoiCalls":["MotorStarter"]},{"id":"MainProgram.TempControl","label":"TempControl","type":"Routine","group":2,"program":"MainProgram","linkCount":7,"impactScore":7,"isCritical":true,"aoiCalls":["TempRegulator"]},{"id":"MainProgram.SafetyMonitor","label":"SafetyMonitor","type":"Routine","group":2,"program":"MainProgram","linkCount":10,"impactScore":10,"isCritical":true,"aoiCalls":[]},{"id":"MainProgram.AlarmHandler","label":"AlarmHandler","type":"Routine","group":2,"program":"MainProgram","linkCount":7,"impactScore":7,"isCritical":true,"aoiCalls":[]},{"id":"MainProgram.CounterReset","label":"CounterReset","type":"Routine","group":2,"program":"MainProgram","linkCount":5,"impactScore":5,"isCritical":true,"aoiCalls":[]},{"id":"AOI.MotorStarter","label":"MotorStarter","type":"AOI","group":3,"revision":"1.2","isSafety":false,"description":"Standard Motor Starter with fault detection","paramCount":6,"inputParams":["EnableIn","RunCmd","SpeedRef"],"outputParams":["EnableOut","FaultOut","SpeedFB"],"calledBy":["MainProgram.MotorControl"],"calledByCount":1,"linkCount":1,"impactScore":2,"isCritical":false},{"id":"AOI.TempRegulator","label":"TempRegulator","type":"AOI","group":3,"revision":"2.0","isSafety":false,"description":"Temperature PID loop with alarm outputs","paramCount":5,"inputParams":["EnableIn","PV","SP"],"outputParams":["CV","HighAlarm"],"calledBy":["MainProgram.TempControl"],"calledByCount":1,"linkCount":1,"impactScore":2,"isCritical":false},{"id":"AOI.SafetyGate","label":"SafetyGate","type":"AOI","group":3,"revision":"1.0","isSafety":true,"description":"Safety gate interlock monitor (SIL-2)","paramCount":3,"inputParams":["GateOpen","EStopIn"],"outputParams":["SafetyOK"],"calledBy":["MainProgram.SafetyMonitor"],"calledByCount":1,"linkCount":1,"impactScore":2,"isCritical":false}],"links":[{"source":"MainProgram.Main","target":"Safety_OK","value":1,"edgeType":"read"},{"source":"MainProgram.Main","target":"Motor_Enable","value":1,"edgeType":"read"},{"source":"MainProgram.Main","target":"System_Ready","value":1,"edgeType":"write"},{"source":"MainProgram.MotorControl","target":"Motor_Enable","value":2,"edgeType":"read"},{"source":"MainProgram.MotorControl","target":"Motor_Fault","value":2,"edgeType":"read"},{"source":"MainProgram.MotorControl","target":"Safety_OK","value":1,"edgeType":"read"},{"source":"MainProgram.MotorControl","target":"Conveyor_Running","value":1,"edgeType":"write"},{"source":"MainProgram.MotorControl","target":"Motor_Speed_Ref","value":1,"edgeType":"read"},{"source":"MainProgram.MotorControl","target":"Conveyor_Speed","value":1,"edgeType":"write"},{"source":"MainProgram.MotorControl","target":"Motor_Timer","value":1,"edgeType":"write"},{"source":"MainProgram.MotorControl","target":"Motor_Speed_FB","value":1,"edgeType":"read"},{"source":"MainProgram.MotorControl","target":"PID_Output","value":1,"edgeType":"write"},{"source":"MainProgram.MotorControl","target":"E_Stop","value":1,"edgeType":"read"},{"source":"MainProgram.MotorControl","target":"AOI.MotorStarter","value":1,"edgeType":"call"},{"source":"MainProgram.MotorControl","target":"Motor_Speed_Ref","value":1,"edgeType":"write"},{"source":"MainProgram.TempControl","target":"PID_Output","value":1,"edgeType":"read"},{"source":"MainProgram.TempControl","target":"Temp_Sensor_2","value":1,"edgeType":"read"},{"source":"MainProgram.TempControl","target":"Temp_Sensor_1","value":2,"edgeType":"read"},{"source":"MainProgram.TempControl","target":"Safety_OK","value":1,"edgeType":"read"},{"source":"MainProgram.TempControl","target":"Heater_Output","value":1,"edgeType":"write"},{"source":"MainProgram.TempControl","target":"Temp_Setpoint","value":2,"edgeType":"read"},{"source":"MainProgram.TempControl","target":"AOI.TempRegulator","value":1,"edgeType":"call"},{"source":"MainProgram.TempControl","target":"Alarm_Active","value":1,"edgeType":"write"},{"source":"MainProgram.TempControl","target":"PID_Output","value":1,"edgeType":"write"},{"source":"MainProgram.SafetyMonitor","target":"Alarm_Active","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Motor_Fault","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Safety_OK","value":1,"edgeType":"write"},{"source":"MainProgram.SafetyMonitor","target":"E_Stop","value":2,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Valve_Inlet","value":1,"edgeType":"write"},{"source":"MainProgram.SafetyMonitor","target":"Pressure_Sensor","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Valve_Outlet","value":1,"edgeType":"write"},{"source":"MainProgram.SafetyMonitor","target":"Conveyor_Running","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Heater_Output","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Motor_Enable","value":1,"edgeType":"write"},{"source":"MainProgram.SafetyMonitor","target":"AOI.SafetyGate","value":1,"edgeType":"call"},{"source":"MainProgram.AlarmHandler","target":"Alarm_Active","value":2,"edgeType":"write"},{"source":"MainProgram.AlarmHandler","target":"Motor_Fault","value":2,"edgeType":"read"},{"source":"MainProgram.AlarmHandler","target":"Reject_Count","value":1,"edgeType":"write"},{"source":"MainProgram.AlarmHandler","target":"Conveyor_Running","value":1,"edgeType":"read"},{"source":"MainProgram.AlarmHandler","target":"Production_Count","value":1,"edgeType":"write"},{"source":"MainProgram.AlarmHandler","target":"Fault_Timer","value":1,"edgeType":"write"},{"source":"MainProgram.AlarmHandler","target":"E_Stop","value":1,"edgeType":"read"},{"source":"MainProgram.CounterReset","target":"System_Ready","value":2,"edgeType":"read"},{"source":"MainProgram.CounterReset","target":"Production_Count","value":1,"edgeType":"write"},{"source":"MainProgram.CounterReset","target":"Reject_Count","value":1,"edgeType":"write"},{"source":"MainProgram.CounterReset","target":"Safety_OK","value":1,"edgeType":"read"},{"source":"MainProgram.CounterReset","target":"Motor_Enable","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Alarm_Active","value":1,"edgeType":"write"},{"source":"MainProgram.SafetyMonitor","target":"Valve_Inlet","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Valve_Outlet","value":1,"edgeType":"read"},{"source":"MainProgram.TempControl","target":"Temp_Setpoint","value":1,"edgeType":"write"},{"source":"MainProgram.MotorControl","target":"Conveyor_Running","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Safety_OK","value":1,"edgeType":"read"},{"source":"MainProgram.MotorControl","target":"Motor_Enable","value":1,"edgeType":"write"},{"source":"MainProgram.AlarmHandler","target":"Alarm_Active","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Motor_Fault","value":1,"edgeType":"write"},{"source":"MainProgram.TempControl","target":"Heater_Output","value":1,"edgeType":"read"},{"source":"MainProgram.SafetyMonitor","target":"Valve_Outlet","value":1,"edgeType":"read"}],"aoi_catalog":[{"name":"MotorStarter","revision":"1.2","isSafety":false,"description":"Standard Motor Starter with fault detection","paramCount":6,"params":[{"name":"EnableIn","dataType":"BOOL","usage":"Input","required":true},{"name":"EnableOut","dataType":"BOOL","usage":"Output","required":true},{"name":"RunCmd","dataType":"BOOL","usage":"Input","required":true},{"name":"FaultOut","dataType":"BOOL","usage":"Output","required":true},{"name":"SpeedRef","dataType":"REAL","usage":"Input","required":false},{"name":"SpeedFB","dataType":"REAL","usage":"Output","required":false}],"calledBy":["MainProgram.MotorControl"],"usageCount":1},{"name":"TempRegulator","revision":"2.0","isSafety":false,"description":"Temperature PID loop with alarm outputs","paramCount":5,"params":[{"name":"EnableIn","dataType":"BOOL","usage":"Input","required":true},{"name":"PV","dataType":"REAL","usage":"Input","required":true},{"name":"SP","dataType":"REAL","usage":"Input","required":true},{"name":"CV","dataType":"REAL","usage":"Output","required":true},{"name":"HighAlarm","dataType":"BOOL","usage":"Output","required":false}],"calledBy":["MainProgram.TempControl"],"usageCount":1},{"name":"SafetyGate","revision":"1.0","isSafety":true,"description":"Safety gate interlock monitor (SIL-2)","paramCount":3,"params":[{"name":"GateOpen","dataType":"BOOL","usage":"Input","required":true},{"name":"EStopIn","dataType":"BOOL","usage":"Input","required":true},{"name":"SafetyOK","dataType":"BOOL","usage":"Output","required":true}],"calledBy":["MainProgram.SafetyMonitor"],"usageCount":1}]};
+</script>
+</body>
+</html>

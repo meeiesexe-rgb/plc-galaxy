@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+eggs/
+*.egg
+MANIFEST
+
+# Flask / Web
+instance/
+.webassets-cache
+*.db
+*.sqlite
+
+# Environment files — NEVER commit secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Docker volumes / overrides
+docker-compose.override.yml
+outputs/
+
+# Logs
+*.log
+logs/
+
+# Generated output (galaxy_map.json is checked in as DEMO only)
+# Uncomment below to exclude all generated maps:
+# sample_data/galaxy_map.json
+
+# Node (if frontend tooling is added later)
+node_modules/
+npm-debug.log*
